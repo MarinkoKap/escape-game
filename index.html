@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Escape From Creepy Pete</title>
+    <link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #0d0d1a;
+            font-family: 'Courier Prime', monospace;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        #gameContainer {
+            position: relative;
+            width: 800px;
+            height: 600px;
+            background: #1a1a2e;
+            border: 4px solid #0f3460;
+            box-shadow: 0 0 40px rgba(0, 217, 255, 0.2);
+        }
+
+        #gameCanvas {
+            display: block;
+            background: #1a1a2e;
+        }
+
+        #hud {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: #ffffff;
+            font-size: 18px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.8);
+            z-index: 10;
+        }
+
+        #hud .timer {
+            color: #fbbf24;
+            font-weight: bold;
+            font-size: 24px;
+        }
+
+        #hud .status {
+            margin-top: 10px;
+            font-size: 16px;
+            transition: color 0.3s;
+        }
+
+        #hud .status.danger {
+            color: #ef4444;
+            animation: pulse 0.5s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .modal {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(13, 13, 26, 0.95);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            opacity: 1;
+            transition: opacity 0.5s;
+        }
+
+        .modal.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .modal h1 {
+            font-size: 48px;
+            color: #fbbf24;
+            text-shadow: 0 0 20px rgba(251, 191, 36, 0.5);
+            margin-bottom: 10px;
+            text-align: center;
+        }
+
+        .modal .subtitle {
+            color: #a0a0a0;
+            font-size: 18px;
+            margin-bottom: 40px;
+            font-style: italic;
+        }
+
+        .modal .win-text {
+            font-size: 56px;
+            color: #4ade80;
+            text-shadow: 0 0 30px rgba(74, 222, 128, 0.6);
+            margin-bottom: 20px;
+        }
+
+        .modal .lose-text {
+            font-size: 56px;
+            color: #ef4444;
+            text-shadow: 0 0 30px rgba(239, 68, 68, 0.6);
+            margin-bottom: 20px;
+        }
+
+        .modal .pete-art {
+            color: #ff6b6b;
+            font-size: 14px;
+            line-height: 1.2;
+            margin-bottom: 20px;
+            white-space: pre;
+        }
+
+        .modal .time-result {
+            color: #ffffff;
+            font-size: 24px;
+            margin-bottom: 30px;
+        }
+
+        .modal .controls {
+            color: #666;
+            font-size: 14px;
+            margin-top: 20px;
+        }
+
+        .btn {
+            background: linear-gradient(180deg, #fbbf24 0%, #d97706 100%);
+            color: #1a1a2e;
+            border: none;
+            padding: 15px 40px;
+            font-size: 20px;
+            font-weight: bold;
+            font-family: 'Courier Prime', monospace;
+            cursor: pointer;
+            border-radius: 8px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            transition: all 0.3s;
+            box-shadow: 0 4px 15px rgba(251, 191, 36, 0.4);
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(251, 191, 36, 0.6);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .shake {
+            animation: shake 0.5s;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-10px); }
+            75% { transform: translateX(10px); }
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <canvas id="gameCanvas" width="800" height="600"></canvas>
+        
+        <div id="hud">
+            <div class="timer">TIME: <span id="timerDisplay">0.0</span>s</div>
+            <div class="status" id="statusText">RUN!</div>
+        </div>
+
+        <div class="modal" id="startScreen">
+            <h1>ESCAPE FROM<br>CREEPY PETE</h1>
+            <div class="subtitle">He just wants to hang out... FOREVER</div>
+            <button class="btn" id="startBtn">START GAME</button>
+            <div class="controls">WASD or Arrow Keys to move</div>
+        </div>
+
+        <div class="modal hidden" id="winScreen">
+            <div class="win-text">YOU ESCAPED!</div>
+            <div class="time-result">Time: <span id="winTime">0.0</span>s</div>
+            <button class="btn" id="winRestartBtn">PLAY AGAIN</button>
+        </div>
+
+        <div class="modal hidden" id="loseScreen">
+            <div class="lose-text">CAUGHT!</div>
+            <div class="pete-art">
+    .-"""-.
+   /        \
+  |  O    O  |
+  |    __    |
+   \  \__/  /
+    '------'
+   /|      |\
+  (_|      |_)
+    |======|
+   /        \
+  |          |
+  |__________|
+            </div>
+            <button class="btn" id="loseRestartBtn">TRY AGAIN</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const container = document.getElementById('gameContainer');
+        
+        // Game state
+        let gameRunning = false;
+        let gameTime = 0;
+        let lastTime = 0;
+        
+        // Colors from spec
+        const COLORS = {
+            background: '#1a1a2e',
+            gridLine: '#252545',
+            wall: '#16213e',
+            wallBorder: '#0f3460',
+            player: '#00d9ff',
+            pete: '#ff6b6b',
+            peteGlasses: '#ffd93d',
+            peteBackpack: '#8b4513',
+            safeZone: '#4ade80',
+            text: '#ffffff',
+            accent: '#fbbf24',
+            danger: '#ef4444'
+        };
+
+        // Player
+        const player = {
+            x: 100,
+            y: 300,
+            radius: 20,
+            speed: 4,
+            direction: 0
+        };
+
+        // Creepy Pete
+        const pete = {
+            x: 700,
+            y: 300,
+            radius: 25,
+            baseSpeed: 3.5,
+            speed: 3.5
+        };
+
+        // Safe zone
+        const safeZone = {
+            x: 650,
+            y: 50,
+            width: 120,
+            height: 80,
+            pulsePhase: 0
+        };
+
+        // Walls/Obstacles
+        const walls = [
+            // Border walls
+            { x: 0, y: 0, width: 800, height: 20 },
+            { x: 0, y: 580, width: 800, height: 20 },
+            { x: 0, y: 0, width: 20, height: 600 },
+            { x: 780, y: 0, width: 20, height: 600 },
+            
+            // Maze walls
+            { x: 100, y: 100, width: 20, height: 200 },
+            { x: 100, y: 100, width: 150, height: 20 },
+            { x: 100, y: 380, width: 20, height: 120 },
+            { x: 100, y: 480, width: 150, height: 20 },
+            
+            { x: 300, y: 0, width: 20, height: 180 },
+            { x: 300, y: 180, width: 150, height: 20 },
+            { x: 300, y: 250, width: 20, height: 150 },
+            { x: 300, y: 400, width: 200, height: 20 },
+            
+            { x: 450, y: 100, width: 20, height: 200 },
+            { x: 450, y: 100, width: 150, height: 20 },
+            { x: 450, y: 350, width: 20, height: 150 },
+            
+            { x: 550, y: 200, width: 150, height: 20 },
+            { x: 550, y: 450, width: 20, height: 130 },
+        ];
+
+        // Input handling
+        const keys = {};
+        
+        document.addEventListener('keydown', (e) => {
+            keys[e.key.toLowerCase()] = true;
+            keys[e.code] = true;
+            if(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) {
+                e.preventDefault();
+            }
+        });
+        
+        document.addEventListener('keyup', (e) => {
+            keys[e.key.toLowerCase()] = false;
+            keys[e.code] = false;
+        });
+
+        // Button handlers
+        document.getElementById('startBtn').addEventListener('click', startGame);
+        document.getElementById('winRestartBtn').addEventListener('click', startGame);
+        document.getElementById('loseRestartBtn').addEventListener('click', startGame);
+
+        function startGame() {
+            // Reset positions
+            player.x = 80;
+            player.y = 300;
+            
+            // Pete starts at opposite corner
+            pete.x = 720;
+            pete.y = 300;
+            pete.speed = pete.baseSpeed;
+            
+            // Randomize safe zone position (right side)
+            safeZone.x = 600 + Math.random() * 150;
+            safeZone.y = 50 + Math.random() * 400;
+            
+            // Reset time
+            gameTime = 0;
+            lastTime = performance.now();
+            
+            // Hide all modals
+            document.getElementById('startScreen').classList.add('hidden');
+            document.getElementById('winScreen').classList.add('hidden');
+            document.getElementById('loseScreen').classList.add('hidden');
+            
+            gameRunning = true;
+            requestAnimationFrame(gameLoop);
+        }
+
+        function gameLoop(currentTime) {
+            if (!gameRunning) return;
+            
+            const deltaTime = (currentTime - lastTime) / 1000;
+            lastTime = currentTime;
+            gameTime += deltaTime;
+            
+            update();
+            render();
+            
+            requestAnimationFrame(gameLoop);
+        }
+
+        function update() {
+            // Player movement
+            let dx = 0, dy = 0;
+            
+            if (keys['w'] || keys['arrowup']) dy -= 1;
+            if (keys['s'] || keys['arrowdown']) dy += 1;
+            if (keys['a'] || keys['arrowleft']) dx -= 1;
+            if (keys['d'] || keys['arrowright']) dx += 1;
+            
+            // Normalize diagonal movement
+            if (dx !== 0 && dy !== 0) {
+                dx *= 0.707;
+                dy *= 0.707;
+            }
+            
+            // Update direction for rendering
+            if (dx !== 0 || dy !== 0) {
+                player.direction = Math.atan2(dy, dx);
+            }
+            
+            // Move player with collision
+            const newX = player.x + dx * player.speed;
+            const newY = player.y + dy * player.speed;
+            
+            if (!checkWallCollision(newX, player.y, player.radius)) {
+                player.x = newX;
+            }
+            if (!checkWallCollision(player.x, newY, player.radius)) {
+                player.y = newY;
+            }
+            
+            // Pete AI - chase player
+            const peteDx = player.x - pete.x;
+            const peteDy = player.y - pete.y;
+            const peteDist = Math.sqrt(peteDx * peteDx + peteDy * peteDy);
+            
+            if (peteDist > 0) {
+                let moveX = (peteDx / peteDist) * pete.speed;
+                let moveY = (peteDy / peteDist) * pete.speed;
+                
+                // Simple obstacle avoidance
+                const newPeteX = pete.x + moveX;
+                const newPeteY = pete.y + moveY;
+                
+                if (!checkWallCollision(newPeteX, pete.y, pete.radius - 2)) {
+                    pete.x = newPeteX;
+                }
+                if (!checkWallCollision(pete.x, newPeteY, pete.radius - 2)) {
+                    pete.y = newPeteY;
+                }
+            }
+            
+            // Increase Pete's speed over time (difficulty scaling)
+            pete.speed = pete.baseSpeed + gameTime * 0.05;
+            
+            // Check collision with Pete
+            const collisionDist = player.radius + pete.radius;
+            if (peteDist < collisionDist) {
+                gameOver(false);
+                return;
+            }
+            
+            // Check win condition
+            if (player.x > safeZone.x && player.x < safeZone.x + safeZone.width &&
+                player.y > safeZone.y && player.y < safeZone.y + safeZone.height) {
+                gameOver(true);
+                return;
+            }
+            
+            // Update safe zone pulse
+            safeZone.pulsePhase += 0.05;
+            
+            // Update HUD
+            document.getElementById('timerDisplay').textContent = gameTime.toFixed(1);
+            
+            const statusEl = document.getElementById('statusText');
+            if (peteDist < 150) {
+                statusEl.textContent = 'PETE IS CLOSE!';
+                statusEl.classList.add('danger');
+            } else {
+                statusEl.textContent = 'RUN!';
+                statusEl.classList.remove('danger');
+            }
+        }
+
+        function checkWallCollision(x, y, radius) {
+            for (const wall of walls) {
+                // Circle-rectangle collision
+                const closestX = Math.max(wall.x, Math.min(x, wall.x + wall.width));
+                const closestY = Math.max(wall.y, Math.min(y, wall.y + wall.height));
+                
+                const distX = x - closestX;
+                const distY = y - closestY;
+                const dist = Math.sqrt(distX * distX + distY * distY);
+                
+                if (dist < radius) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        function render() {
+            // Clear canvas
+            ctx.fillStyle = COLORS.background;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Draw grid
+            ctx.strokeStyle = COLORS.gridLine;
+            ctx.lineWidth = 1;
+            for (let x = 0; x < canvas.width; x += 40) {
+                ctx.beginPath();
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, canvas.height);
+                ctx.stroke();
+            }
+            for (let y = 0; y < canvas.height; y += 40) {
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(canvas.width, y);
+                ctx.stroke();
+            }
+            
+            // Draw walls
+            for (const wall of walls) {
+                ctx.fillStyle = COLORS.wall;
+                ctx.fillRect(wall.x, wall.y, wall.width, wall.height);
+                ctx.strokeStyle = COLORS.wallBorder;
+                ctx.lineWidth = 2;
+                ctx.strokeRect(wall.x, wall.y, wall.width, wall.height);
+            }
+            
+            // Draw safe zone with pulse
+            const pulseOpacity = 0.6 + 0.4 * Math.sin(safeZone.pulsePhase);
+            ctx.save();
+            ctx.globalAlpha = pulseOpacity;
+            ctx.fillStyle = COLORS.safeZone;
+            ctx.shadowColor = COLORS.safeZone;
+            ctx.shadowBlur = 20;
+            ctx.beginPath();
+            ctx.roundRect(safeZone.x, safeZone.y, safeZone.width, safeZone.height, 10);
+            ctx.fill();
+            ctx.restore();
+            
+            // Safe zone border
+            ctx.strokeStyle = COLORS.safeZone;
+            ctx.lineWidth = 3;
+            ctx.setLineDash([5, 5]);
+            ctx.beginPath();
+            ctx.roundRect(safeZone.x, safeZone.y, safeZone.width, safeZone.height, 10);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            
+            // Safe zone label
+            ctx.fillStyle = COLORS.safeZone;
+            ctx.font = 'bold 14px Courier Prime';
+            ctx.textAlign = 'center';
+            ctx.fillText('SAFE ZONE', safeZone.x + safeZone.width/2, safeZone.y + safeZone.height/2 + 5);
+            
+            // Draw player
+            ctx.save();
+            ctx.shadowColor = COLORS.player;
+            ctx.shadowBlur = 15;
+            ctx.fillStyle = COLORS.player;
+            ctx.beginPath();
+            ctx.arc(player.x, player.y, player.radius, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+            
+            // Player direction indicator
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            const tipX = player.x + Math.cos(player.direction) * (player.radius + 8);
+            const tipY = player.y + Math.sin(player.direction) * (player.radius + 8);
+            const baseAngle1 = player.direction + 2.5;
+            const baseAngle2 = player.direction - 2.5;
+            ctx.moveTo(tipX, tipY);
+            ctx.lineTo(player.x + Math.cos(baseAngle1) * player.radius * 0.7, 
+                       player.y + Math.sin(baseAngle1) * player.radius * 0.7);
+            ctx.lineTo(player.x + Math.cos(baseAngle2) * player.radius * 0.7, 
+                       player.y + Math.sin(baseAngle2) * player.radius * 0.7);
+            ctx.closePath();
+            ctx.fill();
+            
+            // Draw Creepy Pete
+            const peteDist = Math.sqrt(Math.pow(player.x - pete.x, 2) + Math.pow(player.y - pete.y, 2));
+            
+            // Danger aura when close
+            if (peteDist < 150) {
+                ctx.save();
+                ctx.globalAlpha = 0.3 + 0.2 * Math.sin(Date.now() / 100);
+                ctx.fillStyle = COLORS.danger;
+                ctx.shadowColor = COLORS.danger;
+                ctx.shadowBlur = 30;
+                ctx.beginPath();
+                ctx.arc(pete.x, pete.y, pete.radius + 10, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+            
+            // Pete body
+            ctx.save();
+            ctx.shadowColor = COLORS.pete;
+            ctx.shadowBlur = 10;
+            ctx.fillStyle = COLORS.pete;
+            ctx.beginPath();
+            ctx.arc(pete.x, pete.y, pete.radius, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+            
+            // Pete glasses
+            ctx.fillStyle = COLORS.peteGlasses;
+            ctx.fillRect(pete.x - 12, pete.y - 8, 10, 6);
+            ctx.fillRect(pete.x + 2, pete.y - 8, 10, 6);
+            
+            // Glasses bridge
+            ctx.fillStyle = '#333';
+            ctx.fillRect(pete.x - 2, pete.y - 6, 4, 2);
+            
+            // Pete backpack
+            ctx.fillStyle = COLORS.peteBackpack;
+            ctx.fillRect(pete.x + pete.radius - 5, pete.y - 12, 12, 24);
+            
+            // Backpack straps
+            ctx.strokeStyle = '#5d3a1a';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(pete.x + pete.radius + 2, pete.y - 8);
+            ctx.lineTo(pete.x + pete.radius + 7, pete.y - 8);
+            ctx.moveTo(pete.x + pete.radius + 2, pete.y + 8);
+            ctx.lineTo(pete.x + pete.radius + 7, pete.y + 8);
+            ctx.stroke();
+        }
+
+        function gameOver(won) {
+            gameRunning = false;
+            container.classList.add('shake');
+            setTimeout(() => container.classList.remove('shake'), 500);
+            
+            if (won) {
+                document.getElementById('winTime').textContent = gameTime.toFixed(1);
+                document.getElementById('winScreen').classList.remove('hidden');
+            } else {
+                document.getElementById('loseScreen').classList.remove('hidden');
+            }
+        }
+
+        // Initial render
+        render();
+    </script>
+</body>
+</html>
